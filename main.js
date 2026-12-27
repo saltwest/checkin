@@ -236,15 +236,20 @@ const railgun = async () => {
         throw new Error(`登录状态异常: ${status?.message || '未知错误'} (code=${status.code})`)
       }
       const leftDays = Number(status?.data?.leftDays)
+      const accountEmail = status?.data?.email || status?.email || `账号${accountNo}`
 
       // 3. 积分 + 加成构成
       let currentPoints = null
+      let pointsHistory = []
+      let streakDays = null
       try {
         console.log(`[${tag}] 正在获取积分...`)
         const pointsData = await fetchPoints(domain, headers)
         currentPoints = Number(pointsData?.points) || 0
         const streak = pointsData?.streak ?? 0
         const history = pointsData?.history || pointsData?.list || []
+        pointsHistory = Array.isArray(history) ? history : []
+        streakDays = streak
         console.log(`[${tag}] 💰 当前积分: ${currentPoints} 点 | 连续签到: ${streak} 天`)
         pointsSummary.push(`账号${accountNo}(${account.envName}): ${currentPoints} 点 / 连续 ${streak} 天`)
         if (!alreadyCheckedIn && Number(streak) === 0) {
@@ -312,11 +317,57 @@ const railgun = async () => {
         criticalAnomalies += anomalies.filter((a) => a.level === 'critical').length
       }
 
+      const today = todayBeijing()
+      const todayPositive = pointsHistory.filter((it) => {
+        const change = Number(it?.change)
+        const business = String(it?.business || '')
+        return (
+          beijingDate(it?.time ?? it?.createdAt ?? it?.date) === today &&
+          change > 0 &&
+          !/exchange|refund/i.test(business)
+        )
+      })
+      const todayPositiveSum = todayPositive.reduce((sum, it) => sum + Number(it.change), 0)
+      const historyLines = pointsHistory.slice(0, 10).map((it) => {
+        const date = beijingDate(it?.time ?? it?.createdAt ?? it?.date) || '未知日期'
+        const change = Number(it?.change)
+        const changeText = Number.isFinite(change) ? (change > 0 ? `+${change}` : `${change}`) : '?'
+        return `${date}\t${changeText}\t${it?.business || ''}`
+      })
+      const latest = pointsHistory[0]
+      const latestText = latest
+        ? `最近一笔积分变动: ${Number(latest.change) > 0 ? '+' : ''}${latest.change}（${beijingDate(latest.time ?? latest.createdAt ?? latest.date) || '未知日期'}）`
+        : '最近一笔积分变动: 无'
+      const exchangeOptions = [
+        { points: 100, days: 10 },
+        { points: 200, days: 30 },
+        { points: 500, days: 100 },
+      ].map(({ points, days }) =>
+        currentPoints != null && currentPoints >= points
+          ? `✅ ${points}分→${days}天 (可兑换)`
+          : `❌ ${points}分→${days}天 (差${currentPoints != null ? points - currentPoints : '?'}分)`
+      )
       const summaryLines = [
-        `🟢 【账号${accountNo}】${alreadyCheckedIn ? '今日已签到' : '签到成功'}`,
-        `本次获得积分: ${alreadyCheckedIn ? '0 分（今日已签到）' : Number.isFinite(gained) ? gained + ' 分' : '未返回'}`,
+        `👤 ${accountEmail}`,
+        '',
+        `🟢 ${alreadyCheckedIn ? '今日已签到' : '签到成功'}`,
+        `本次获得积分: ${alreadyCheckedIn ? '0 分（今日已签到）' : Number.isFinite(gained) ? '+' + gained + ' 分' : '未返回'}`,
+        `当前积分: ${currentPoints != null ? currentPoints : '查询失败'}`,
         `可用积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}`,
+        `今日正变动小计: +${todayPositiveSum} 分（流水前10条中 ${todayPositive.length} 笔）`,
+        '',
+        '📅 近期积分流水',
+        ...(historyLines.length ? historyLines : ['暂无流水']),
+        ...(pointsHistory.length > 10 ? [`… 共 ${pointsHistory.length} 笔`] : []),
+        '',
+        latestText,
+        `连续签到: ${streakDays != null ? streakDays + ' 天' : '未知'}`,
         `剩余天数: ${leftDays} 天`,
+        '',
+        `签到结果: ${action?.message || (alreadyCheckedIn ? '今日已签到' : '签到成功')}`,
+        '',
+        '🎁 兑换选项:',
+        ...exchangeOptions,
       ]
       if (anomalies.length) {
         summaryLines.push(`⚠️ 异常提示: ${anomalies.map((a) => a.text).join('；')}`)
