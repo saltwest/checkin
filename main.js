@@ -320,7 +320,7 @@ const railgun = async () => {
       }
 
       // 5. 自动兑换
-      const autoExchange = String(process.env.AUTO_EXCHANGE || 'true').toLowerCase() !== 'false'
+      const autoExchange = String(process.env.AUTO_EXCHANGE || 'false').toLowerCase() === 'true'
        console.log(`[${autoExchange}]`)
       const exchangeThreshold = Number(process.env.EXCHANGE_THRESHOLD || 500)
       if (autoExchange && currentPoints != null && currentPoints >= exchangeThreshold) {
