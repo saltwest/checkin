@@ -4,7 +4,7 @@
  * Cookie 不要写进仓库。两种填法，二选一：
  * 1) 脚本参数 argument 里填 cookie=koa:sess=...; koa:sess.sig=...
  * 2) 用持久化存储键 railgun_cookie 写入整串 Cookie
- * 可选参数 ua=... 自定义 User-Agent，不填用内置值。
+ * 不带 UA 头，由 App 自己决定。
  *
  * Quantumult X（[task_local]）：
  * 0 20 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
@@ -16,17 +16,12 @@
  * cron "0 20 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
  */
 
-const DEFAULT_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0'
-
 const parseArgument = () => {
   const out = {}
   const raw = typeof $argument !== 'undefined' ? String($argument || '') : ''
   // cookie 值里含分号，约定 cookie= 放在最后，取到字符串结尾
   const cookieMatch = raw.match(/(?:^|&)cookie=([\s\S]+)$/)
   if (cookieMatch) out.cookie = cookieMatch[1].trim()
-  const uaMatch = raw.match(/(?:^|&)ua=([^&]+)/)
-  if (uaMatch) out.ua = decodeURIComponent(uaMatch[1]).trim()
   return out
 }
 
@@ -35,7 +30,6 @@ const COOKIE =
   args.cookie ||
   (typeof $persistentStore !== 'undefined' ? $persistentStore.read('railgun_cookie') : '') ||
   ''
-const UA = args.ua || DEFAULT_UA
 
 const notify = (title, subtitle, body) => {
   if (typeof $notify !== 'undefined') $notify(title, subtitle, body)
@@ -70,7 +64,6 @@ const request = (options) =>
 
 const headers = {
   Cookie: COOKIE,
-  'User-Agent': UA,
   'Content-Type': 'application/json',
   Origin: 'https://railgun.info',
   Referer: 'https://railgun.info/console',
