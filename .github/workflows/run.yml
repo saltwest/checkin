@@ -38,15 +38,13 @@ jobs:
         run: npm run main
         env:
           RAILGUN: ${{ secrets.RAILGUN }}
-          RAILGUN_UA: ${{ secrets.RAILGUN_UA }}
           # 多账号：在仓库 Secrets 里按需新增 RAILGUN2 / RAILGUN3 / …… 即可，
           # 未配置时值为空字符串，脚本会自动跳过，不影响原有账号。
           RAILGUN2: ${{ secrets.RAILGUN2 }}
-          RAILGUN_UA2: ${{ secrets.RAILGUN_UA2 }}
-          RAILGUN2_UA: ${{ secrets.RAILGUN2_UA }}
+        
           RAILGUN3: ${{ secrets.RAILGUN3 }}
-          RAILGUN_UA3: ${{ secrets.RAILGUN_UA3 }}
-          RAILGUN3_UA: ${{ secrets.RAILGUN3_UA }}
+        
+        
           NOTIFY: ${{ secrets.NOTIFY }}
           AUTO_EXCHANGE: ${{ secrets.AUTO_EXCHANGE }}
           EXCHANGE_THRESHOLD: ${{ secrets.EXCHANGE_THRESHOLD }}
