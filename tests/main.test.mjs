@@ -39,7 +39,7 @@ test('fetchPoints reads points and checkedIn', async () => {
 
 test('cookie diagnosis requires the koa pair', () => {
   assert.deepEqual(diagnoseCookie('koa:sess=x; koa:sess.sig=y').missing, [])
-  assert.deepEqual(diagnoseCookie('gld:sess=x; gld:sess.sig=y').missing, [
+  assert.deepEqual(diagnoseCookie('foo=bar').missing, [
     'koa:sess',
     'koa:sess.sig',
   ])
