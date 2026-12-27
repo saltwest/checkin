@@ -2,8 +2,8 @@ name: guard
 
 # 协议一致性检查
 # ---------------------------------------------------------------------------
-# 独立于签到任务运行，只做一件事：确认 GLaDOS 前端仍在用同一套 challenge/proof
-# 协议。发现变化时本 workflow 失败，GitHub 会向仓库 owner 发邮件通知。
+# 独立于签到任务运行，只做一件事：确认 Railgun 控制台仍可达、签到端点仍在
+# 发现变化时本 workflow 失败，GitHub 会向仓库 owner 发邮件通知。
 #
 # 为什么不放进 run.yml 做主阻断：
 #   签到前会跑一次宽松模式（--soft）只告警不阻断，避免误报导致漏签；
@@ -17,7 +17,7 @@ on:
     - cron: '0 15 * * *'
 
 concurrency:
-  group: glados-guard
+  group: railgun-guard
   cancel-in-progress: false
 
 permissions:
@@ -36,8 +36,6 @@ jobs:
 
       - name: 协议一致性检查
         run: node guard.js
-        env:
-          DOMAIN: ${{ secrets.DOMAIN }}
 
       - name: 失败时提示
         if: failure()
