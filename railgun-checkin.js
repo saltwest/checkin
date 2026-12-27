@@ -71,7 +71,7 @@ const headers = {
 
 const main = async () => {
   if (!COOKIE.includes('koa:sess=')) {
-    notify('Railgun签到', '未配置 Cookie', '请在脚本参数 argument 里填 cookie=koa:sess=...; koa:sess.sig=...')
+    notify('🔴 Railgun签到', '未配置 Cookie', '请在脚本参数 argument 里填 cookie=koa:sess=...; koa:sess.sig=...')
     return
   }
   const res = await request({
@@ -94,7 +94,7 @@ const main = async () => {
     if (points.code === 0) {
       pointsText = `当前积分 ${points.points} 点，连续签到 ${points.streak} 天`
       if (action.code !== 0 && !already && points.checkedIn) {
-        notify('Railgun签到', '今日已签到', pointsText)
+        notify('🟢 Railgun签到', '今日已签到', pointsText)
         return
       }
     }
@@ -103,16 +103,16 @@ const main = async () => {
   }
 
   if (action.code === 0) {
-    notify('Railgun签到', `签到成功${action.points ? `，+${action.points} 分` : ''}`, pointsText)
+    notify('🟢 Railgun签到', `签到成功${action.points ? `，+${action.points} 分` : ''}`, pointsText)
   } else if (already) {
-    notify('Railgun签到', '今日已签到', pointsText)
+    notify('🟢 Railgun签到', '今日已签到', pointsText)
   } else {
-    notify('Railgun签到', '签到失败', `${action.message || '未知错误'} (code=${action.code}) ${pointsText}`)
+    notify('🔴 Railgun签到', '签到失败', `${action.message || '未知错误'} (code=${action.code}) ${pointsText}`)
   }
 }
 
 main()
-  .catch((e) => notify('Railgun签到', '执行异常', String(e && e.message ? e.message : e)))
+  .catch((e) => notify('🔴 Railgun签到', '执行异常', String(e && e.message ? e.message : e)))
   .finally(() => {
     if (typeof $done !== 'undefined') $done()
   })
