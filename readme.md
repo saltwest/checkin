@@ -13,9 +13,7 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
    - Railgun 会话必需字段：`koa:sess` + `koa:sess.sig`
    - 建议整行复制、全部带上
 3. 把 Cookie 填入 Secret `RAILGUN`
-4. 把同一浏览器的 User-Agent 填入 Secret `RAILGUN_UA`
-   （浏览器控制台执行 `navigator.userAgent` 获取；UA 与登录浏览器不一致可能返回「没有权限」）
-5. 启用 Actions，每天北京时间 **20:00** 计划签到（`.github/workflows/run.yml` 的 cron，
+4. 启用 Actions，每天北京时间 **20:00** 计划签到（`.github/workflows/run.yml` 的 cron，
    GitHub 调度可能延迟）。也可以在 Actions 页手动 Run workflow 立即签一次。
 
 ## 多账号
@@ -23,8 +21,6 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
 - 除 `RAILGUN` 外，可继续新增 `RAILGUN2`、`RAILGUN3` … 直到 `RAILGUN20`，
   每个 Secret 独立存放一个账号的 Cookie；单个变量内也支持换行分隔多个 Cookie
 - 同一 Cookie 重复出现会自动跳过并告警，避免重复签到
-- UA：`RAILGUN_UA` 通用（按行对应，只写一行则共用）；
-  `RAILGUN_UA2` / `RAILGUN2_UA` 等可给指定账号单独配 UA
 
 ## 自动兑换
 
