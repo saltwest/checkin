@@ -7,10 +7,6 @@ const mask = (str, startLen = 4, endLen = 4) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// ========== 默认 UA ==========
-const DEFAULT_UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
-
 // ========== Railgun 签到协议 ==========
 // 签到站点：https://railgun.info/console 。
 // 2026-12-27 核对 Railgun 控制台前端：签到按钮在控制台首页，直接
@@ -45,46 +41,17 @@ const hasRecordToday = (list) => {
   return dates.includes(today)
 }
 
-// ========== 浏览器请求头构造 ==========
-// 浏览器发起签到时会带上 sec-ch-ua / sec-fetch-* 等一组头部，
-// 这些头部与 UA 中的平台、内核大版本必须自洽，否则容易被判为伪造。
-const detectPlatform = (ua) => {
-  const s = String(ua || '')
-  if (/Android/i.test(s)) return { platform: 'Android', mobile: '?1' }
-  if (/iPhone|iPad|iPod/i.test(s)) return { platform: 'iOS', mobile: '?1' }
-  if (/Windows/i.test(s)) return { platform: 'Windows', mobile: '?0' }
-  if (/Macintosh|Mac OS X/i.test(s)) return { platform: 'macOS', mobile: '?0' }
-  if (/Linux/i.test(s)) return { platform: 'Linux', mobile: '?0' }
-  return { platform: 'macOS', mobile: '?0' }
-}
-
-const detectChromeMajor = (ua) => {
-  const m = String(ua || '').match(/Chrome\/(\d+)/)
-  return m ? m[1] : '140'
-}
-
-const buildBrowserHeaders = (ua, domain) => {
-  const { platform, mobile } = detectPlatform(ua)
-  const major = detectChromeMajor(ua)
-  const isChromiumLike = /Chrome|Chromium|Edg\//i.test(String(ua))
-  const headers = {
-    accept: '*/*',
-    'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
-    origin: `https://${domain}`,
-    referer: `https://${domain}/console`,
-    'user-agent': ua,
-    'sec-fetch-dest': 'empty',
-    'sec-fetch-mode': 'cors',
-    'sec-fetch-site': 'same-origin',
-  }
-  if (isChromiumLike) {
-    const brand = /Edg\//i.test(String(ua)) ? 'Microsoft Edge' : 'Google Chrome'
-    headers['sec-ch-ua'] = `"Chromium";v="${major}", "Not=A?Brand";v="24", "${brand}";v="${major}"`
-    headers['sec-ch-ua-mobile'] = mobile
-    headers['sec-ch-ua-platform'] = `"${platform}"`
-  }
-  return headers
-}
+// ========== 请求头构造 ==========
+// Railgun 目前不要求 UA，不固定写死；以后有要求再加。
+const buildHeaders = (domain) => ({
+  accept: '*/*',
+  'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+  origin: `https://${domain}`,
+  referer: `https://${domain}/console`,
+  'sec-fetch-dest': 'empty',
+  'sec-fetch-mode': 'cors',
+  'sec-fetch-site': 'same-origin',
+})
 
 // ========== Cookie 结构诊断 ==========
 // Railgun 会话是 koa:sess 这一对。
@@ -129,16 +96,6 @@ const splitEnvLines = (value) =>
     .map((line) => line.trim().replace(/^["']|["']$/g, '').trim())
     .filter(Boolean)
 
-const resolveUaList = (slot) => {
-  const candidates =
-    slot === 1 ? ['RAILGUN_UA'] : [`RAILGUN_UA${slot}`, `RAILGUN${slot}_UA`]
-  for (const name of candidates) {
-    const lines = splitEnvLines(process.env[name])
-    if (lines.length) return { list: lines, source: name }
-  }
-  return { list: splitEnvLines(process.env.RAILGUN_UA), source: 'RAILGUN_UA(回退)' }
-}
-
 const collectAccounts = () => {
   const accounts = []
   const seen = new Map()
@@ -148,7 +105,6 @@ const collectAccounts = () => {
     const cookies = splitEnvLines(process.env[envName])
     if (!cookies.length) continue
 
-    const { list: uaList, source: uaSource } = resolveUaList(slot)
     cookies.forEach((cookie, i) => {
       if (seen.has(cookie)) {
         console.log(
@@ -157,13 +113,7 @@ const collectAccounts = () => {
         return
       }
       seen.set(cookie, envName)
-      const ua = uaList[i] || uaList[0] || DEFAULT_UA
-      accounts.push({
-        envName,
-        cookie,
-        ua,
-        uaSource: ua === DEFAULT_UA ? '内置默认UA' : uaSource,
-      })
+      accounts.push({ envName, cookie })
     })
   }
 
@@ -237,11 +187,9 @@ const railgun = async () => {
       if (process.env.DOMAIN && process.env.DOMAIN !== RAILGUN_DOMAIN) {
         console.log(`[${tag}] ℹ️ 已忽略 DOMAIN=${process.env.DOMAIN}，固定签到 ${RAILGUN_DOMAIN}`)
       }
-      const ua = account.ua
-      const headers = { ...buildBrowserHeaders(ua, domain), cookie: account.cookie }
+      const headers = { ...buildHeaders(domain), cookie: account.cookie }
 
       console.log(`[${tag}] 目标域名: ${domain}`)
-      console.log(`[${tag}] UA(${account.uaSource}): ${mask(ua, 8, 8)}`)
 
       // 1. 带挑战签到
       console.log(`[${tag}] 正在执行签到请求...`)
@@ -258,9 +206,9 @@ const railgun = async () => {
       }
       if (action?.code === 4 && action?.reason === 'device-mismatch') {
         throw new Error(
-          `设备校验不通过（device-mismatch）：当前 UA/会话与登录设备不一致。` +
+          `设备校验不通过（device-mismatch）：当前会话与登录设备不一致。` +
             `loginDevice=${action?.loginDevice || '?'} currentDevice=${action?.currentDevice || '?'}。` +
-            `请用同一浏览器重新登录并同步更新 Cookie 与 RAILGUN_UA`
+            `请用同一浏览器重新登录并同步更新 Cookie`
         )
       }
       if (action?.code !== 0 && !alreadyCheckedIn) {
