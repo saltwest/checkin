@@ -28,11 +28,11 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
 
 ## 自动兑换
 
-满 500 积分自动兑换 100 天（`plan500`），默认开启：
+满 500 积分自动兑换 100 天（`plan500`），默认关闭：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `AUTO_EXCHANGE` | true | 填 `false` 关闭自动兑换 |
+| `AUTO_EXCHANGE` | false | 填 `true` 才开启自动兑换 |
 | `EXCHANGE_THRESHOLD` | 500 | 兑换触发阈值，积分 ≥ 该值时自动兑换 |
 
 ## 推送通知
