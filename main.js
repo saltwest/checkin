@@ -313,10 +313,10 @@ const railgun = async () => {
       }
 
       const summaryLines = [
-        `【账号${accountNo}】签到成功`,
-        `${alreadyCheckedIn ? '今日已签到过（无新增积分）' : action?.message}`,
+        `【账号${accountNo}】${alreadyCheckedIn ? '今日已签到' : '签到成功'}`,
+        `本次获得积分: ${alreadyCheckedIn ? '0 分（今日已签到）' : Number.isFinite(gained) ? gained + ' 分' : '未返回'}`,
+        `可用积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}`,
         `剩余天数: ${leftDays} 天`,
-        `当前积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}`,
       ]
       if (anomalies.length) {
         summaryLines.push(`⚠️ 异常提示: ${anomalies.map((a) => a.text).join('；')}`)
