@@ -313,7 +313,7 @@ const railgun = async () => {
       }
 
       const summaryLines = [
-        `【账号${accountNo}】${alreadyCheckedIn ? '今日已签到' : '签到成功'}`,
+        `🟢 【账号${accountNo}】${alreadyCheckedIn ? '今日已签到' : '签到成功'}`,
         `本次获得积分: ${alreadyCheckedIn ? '0 分（今日已签到）' : Number.isFinite(gained) ? gained + ' 分' : '未返回'}`,
         `可用积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}`,
         `剩余天数: ${leftDays} 天`,
@@ -328,7 +328,7 @@ const railgun = async () => {
       console.error(`[${tag}] 错误详情: ${error.message}`)
 
       notice.push(
-        `【账号${accountNo}】签到失败`,
+        `🔴 【账号${accountNo}】签到失败`,
         `错误: ${error.message}`,
         `仓库地址: <${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}>`
       )
@@ -352,7 +352,18 @@ const railgun = async () => {
   return notice
 }
 
-// ========== 通知推送模块（保持原样） ==========
+
+// PushPlus markdown 上色，其他渠道保留 emoji 圆点
+const colorizeForPushPlus = (lines) =>
+  lines
+    .map((line) => {
+      if (line.startsWith('🟢')) return `<font color="green"><b>${line}</b></font>`
+      if (line.startsWith('🔴')) return `<font color="red"><b>${line}</b></font>`
+      return line
+    })
+    .join('<br>')
+
+// ========== 通知推送模块 ==========
 const notify = async (notice) => {
   console.log('\n========== 通知推送模块开始 ==========')
   if (!process.env.NOTIFY) {
@@ -410,7 +421,7 @@ const notify = async (notice) => {
           body: JSON.stringify({
             token: token,
             title: notice[0],
-            content: notice.join('<br>'),
+            content: colorizeForPushPlus(notice),
             template: 'markdown',
           }),
         })
@@ -464,7 +475,7 @@ const notify = async (notice) => {
           body: JSON.stringify({
             token: option,
             title: notice[0],
-            content: notice.join('<br>'),
+            content: colorizeForPushPlus(notice),
             template: 'markdown',
           }),
         })
