@@ -78,7 +78,8 @@ const buildBrowserHeaders = (ua, domain) => {
     'sec-fetch-site': 'same-origin',
   }
   if (isChromiumLike) {
-    headers['sec-ch-ua'] = `"Chromium";v="${major}", "Not=A?Brand";v="24", "Google Chrome";v="${major}"`
+    const brand = /Edg\//i.test(String(ua)) ? 'Microsoft Edge' : 'Google Chrome'
+    headers['sec-ch-ua'] = `"Chromium";v="${major}", "Not=A?Brand";v="24", "${brand}";v="${major}"`
     headers['sec-ch-ua-mobile'] = mobile
     headers['sec-ch-ua-platform'] = `"${platform}"`
   }
