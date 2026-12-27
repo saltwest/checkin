@@ -53,3 +53,29 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
   已签到按成功处理
 - Cookie 和接口输出包含账号敏感信息，不要公开；日志只打印 Cookie 字段名，不打印值
 - 本地调试：`npm test` 跑离线测试；`RAILGUN='koa:sess=...; koa:sess.sig=...' npm run main`
+
+## Quantumult X / Surge / Loon 脚本签到
+
+仓库里的 `railgun-checkin.js` 可在 Quantumult X、Surge、Loon、Stash 里定时执行。
+Cookie 通过脚本参数传入，不要写进仓库：
+
+Quantumult X，在 `[task_local]` 加一行：
+
+```
+0 20 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
+```
+
+Surge，在 `[Script]` 加一行：
+
+```
+Railgun签到 = type=cron,cronexp="0 20 * * *",timeout=60,script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js,argument="cookie=你的Cookie"
+```
+
+Loon，在 `[Script]` 加一行：
+
+```
+cron "0 20 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
+```
+
+时间是手机本地时间，每天 20:00。手机脚本需要 App 在后台运行且网络正常，
+可靠性不如 GitHub Actions，建议二选一，避免重复签到提示。
