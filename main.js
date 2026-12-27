@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 // ========== 工具函数：敏感信息脱敏 ==========
 const mask = (str, startLen = 4, endLen = 4) => {
   if (!str || typeof str !== 'string') return '***'
@@ -13,38 +11,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const DEFAULT_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 
-// ========== 签到挑战（challenge）协议常量 ==========
-// 逆向自 glados.cloud 前端 main~20e9f87d.chunk.js 模块 613：
-//   checkinProof(nonce) = SHA256_HEX(nonce + "." + "glados-observe-v1")
-// 全流程：
-//   1) GET  /api/user/checkin/challenge  -> { code:0, nonce, ttl }
-//   2) 等待 >= 2500ms（前端强制的人类反应时间下限）
-//   3) POST /api/user/checkin  body: { token:<hostname>, nonce, proof }
-// 缺 nonce/proof 的裸请求服务端仍返回 code:0，但只给 Base 档保底积分。
-const PROOF_SALT = 'glados-observe-v1'
-const MIN_HUMAN_DELAY_MS = 2500 // 前端硬性下限
-const EXCELLENT_DELAY_MAX_MS = 5000 // 前端评级 excellent 上限（<=5s）
-
-const checkinProof = (nonce) =>
-  createHash('sha256').update(`${nonce}.${PROOF_SALT}`, 'utf8').digest('hex')
-
-// ========== 积分构成还原 ==========
-// 逆向自 renderPointsBreakdown()：
-//   最终积分 = Base + Plan 加成 + Streak 加成 + Cable 加成
-//   Plan  : vip==31 -> +1 | vip==41 -> +1.5 | vip==51 -> +2
-//   Streak: >7 天 -> +1 | >14 天 -> +2
-//   Cable : IQI quality.score  <80 -> +8 | <85 -> +5 | <90 -> +3 | <=95 -> +2 | >95 -> +1
-const planBonus = (vip) => (Number(vip) === 31 ? 1 : Number(vip) === 41 ? 1.5 : Number(vip) === 51 ? 2 : 0)
-const streakBonus = (streak) => (Number(streak) > 14 ? 2 : Number(streak) > 7 ? 1 : 0)
-const cableBonus = (score) => {
-  const s = Number(score)
-  if (!s || s <= 0) return 0
-  if (s < 80) return 8
-  if (s < 85) return 5
-  if (s < 90) return 3
-  if (s <= 95) return 2
-  return 1
-}
+// ========== Railgun 签到协议 ==========
+// GLaDOS 签到已关闭，改签 https://railgun.info/console 。
+// 2026-12-27 核对 Railgun 控制台前端：签到按钮在控制台首页，直接
+// POST /api/user/checkin，请求体 { token: "railgun.info" }，
+// 没有 GLaDOS 的 challenge / nonce / proof，也没有人机验证步骤。
+// 积分 GET /api/user/points，兑换 POST /api/user/exchange（JSON）。
+const RAILGUN_DOMAIN = 'railgun.info'
 
 // ========== 判定辅助：服务端是否「看起来成功、实际降级」 ==========
 // 协议变更时服务端未必直接报错，可能返回 code:0 但只给 Base 保底分，
@@ -98,7 +71,7 @@ const buildBrowserHeaders = (ua, domain) => {
     accept: '*/*',
     'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
     origin: `https://${domain}`,
-    referer: `https://${domain}/console/checkin`,
+    referer: `https://${domain}/console`,
     'user-agent': ua,
     'sec-fetch-dest': 'empty',
     'sec-fetch-mode': 'cors',
@@ -113,16 +86,15 @@ const buildBrowserHeaders = (ua, domain) => {
 }
 
 // ========== Cookie 结构诊断 ==========
+// Railgun 会话是 koa:sess 这一对；GLaDOS 的 gld:sess 在 Railgun 不能用。
 const REQUIRED_COOKIE_FIELDS = [
-  { label: 'gld:sess', variants: ['gld:sess', 'gld_sess'] },
-  { label: 'gld:sess.sig', variants: ['gld:sess.sig', 'gld_sess.sig'] },
+  { label: 'koa:sess', variants: ['koa:sess', 'koa.sess'] },
+  { label: 'koa:sess.sig', variants: ['koa:sess.sig', 'koa.sess.sig'] },
 ]
 
 const OPTIONAL_COOKIE_FIELDS = [
-  { label: 'koa:sess', variants: ['koa:sess', 'koa.sess'] },
-  { label: 'koa:sess.sig', variants: ['koa:sess.sig', 'koa.sess.sig'] },
-  { label: 'gld:accts', variants: ['gld:accts', 'gld_accts'] },
-  { label: 'gld:accts.sig', variants: ['gld:accts.sig', 'gld_accts.sig'] },
+  { label: 'gld:sess', variants: ['gld:sess', 'gld_sess'] },
+  { label: 'gld:sess.sig', variants: ['gld:sess.sig', 'gld_sess.sig'] },
 ]
 
 const parseCookieNames = (cookie) =>
@@ -200,47 +172,34 @@ const collectAccounts = () => {
   return accounts
 }
 
-// ========== 带挑战的签到 ==========
+// ========== Railgun 签到 ==========
 const doCheckin = async (domain, headers) => {
-  // 1) 取挑战
-  const chRes = await fetch(`https://${domain}/api/user/checkin/challenge`, {
-    method: 'GET',
-    headers,
-  })
-  if (!chRes.ok) throw new Error(`挑战接口HTTP错误: ${chRes.status} ${chRes.statusText}`)
-  const ch = await chRes.json()
-  if (ch?.code !== 0 || !ch?.nonce) {
-    throw new Error(`获取签到挑战失败: ${ch?.message || '未返回 nonce'} (code=${ch?.code})`)
-  }
-  const ttl = Number(ch.ttl) || 300000
-  console.log(`  挑战已获取: nonce=${mask(String(ch.nonce), 6, 4)} ttl=${ttl}ms`)
-
-  // 2) 等待人类反应时间（前端下限 2500ms，落在 excellent 档 <=5s）
-  const wait = MIN_HUMAN_DELAY_MS + 300 + Math.floor(Math.random() * 1700)
-  console.log(`  等待 ${wait}ms 后提交（模拟人类反应，excellent 档 <=${EXCELLENT_DELAY_MAX_MS}ms）`)
-  await sleep(wait)
-
-  // 3) 计算 proof 并提交
-  const proof = checkinProof(String(ch.nonce))
-  console.log(`  proof=${mask(proof, 8, 8)}`)
-
   const res = await fetch(`https://${domain}/api/user/checkin`, {
     method: 'POST',
     headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify({ token: domain, nonce: ch.nonce, proof }),
+    body: JSON.stringify({ token: domain }),
   })
   if (!res.ok) throw new Error(`签到接口HTTP错误: ${res.status} ${res.statusText}`)
   return res.json()
 }
 
-// ========== GLaDOS 签到核心逻辑 ==========
-const glados = async () => {
+// 签到返回非 0 时，Railgun 前端会再查积分流水确认是否已签到，这里照做。
+const fetchPoints = async (domain, headers) => {
+  const res = await fetch(`https://${domain}/api/user/points`, { method: 'GET', headers })
+  if (!res.ok) throw new Error(`积分接口HTTP错误: ${res.status}`)
+  const data = await res.json()
+  if (data?.code !== 0) throw new Error(`获取积分失败: ${data?.message || '未知错误'}`)
+  return data
+}
+
+// ========== Railgun 签到核心逻辑 ==========
+const railgun = async () => {
   const notice = []
   const pointsSummary = []
   let successCount = 0
   let failCount = 0
   let criticalAnomalies = 0
-  console.log('========== GLaDOS 签到任务开始 ==========')
+  console.log('========== Railgun 签到任务开始 ==========')
 
   const accounts = collectAccounts()
   if (!accounts.length) {
@@ -275,7 +234,12 @@ const glados = async () => {
     }
 
     try {
-      const domain = process.env.DOMAIN || 'glados.cloud'
+      // GLaDOS 签到已关闭：固定签 Railgun。旧的 DOMAIN Secret 就算还留着
+      // glados 域名也不再使用，避免误签已关闭的站点。
+      const domain = RAILGUN_DOMAIN
+      if (process.env.DOMAIN && process.env.DOMAIN !== RAILGUN_DOMAIN) {
+        console.log(`[${tag}] ℹ️ 已忽略 DOMAIN=${process.env.DOMAIN}，固定签到 ${RAILGUN_DOMAIN}`)
+      }
       const ua = account.ua
       const headers = { ...buildBrowserHeaders(ua, domain), cookie: account.cookie }
 
@@ -283,11 +247,18 @@ const glados = async () => {
       console.log(`[${tag}] UA(${account.uaSource}): ${mask(ua, 8, 8)}`)
 
       // 1. 带挑战签到
-      console.log(`[${tag}] 正在执行签到请求（含 challenge）...`)
+      console.log(`[${tag}] 正在执行签到请求...`)
       const action = await doCheckin(domain, headers)
       console.log(`[${tag}] 签到接口响应码: ${action?.code ?? '无'}`)
 
-      const alreadyCheckedIn = action?.code === 1
+      let alreadyCheckedIn =
+        action?.code === 1 || /repeats|already/i.test(String(action?.message || ''))
+      if (action?.code !== 0 && !alreadyCheckedIn) {
+        try {
+          const pointsCheck = await fetchPoints(domain, headers)
+          if (pointsCheck?.checkedIn) alreadyCheckedIn = true
+        } catch { /* 查不到就按原错误抛出 */ }
+      }
       if (action?.code === 4 && action?.reason === 'device-mismatch') {
         throw new Error(
           `设备校验不通过（device-mismatch）：当前 UA/会话与登录设备不一致。` +
@@ -323,89 +294,23 @@ const glados = async () => {
 
       // 3. 积分 + 加成构成
       let currentPoints = null
-      let bonusLine = ''
       try {
         console.log(`[${tag}] 正在获取积分...`)
-        const pointsRes = await fetch(`https://${domain}/api/user/points`, { method: 'GET', headers })
-        if (!pointsRes.ok) throw new Error(`积分接口HTTP错误: ${pointsRes.status}`)
-        const pointsData = await pointsRes.json()
-        if (pointsData?.code !== 0) {
-          throw new Error(`获取积分失败: ${pointsData?.message || '未知错误'}`)
-        }
+        const pointsData = await fetchPoints(domain, headers)
         currentPoints = Number(pointsData?.points) || 0
         const streak = pointsData?.streak ?? 0
         const history = pointsData?.history || pointsData?.list || []
         console.log(`[${tag}] 💰 当前积分: ${currentPoints} 点 | 连续签到: ${streak} 天`)
         pointsSummary.push(`账号${accountNo}(${account.envName}): ${currentPoints} 点 / 连续 ${streak} 天`)
-
-        // 4. 光缆质量指数（决定 Cable 档加成，最高 +8）
-        let iqiScore = null
-        try {
-          const iqiRes = await fetch(`https://${domain}/api/user/iqi`, { method: 'GET', headers })
-          const iqi = await iqiRes.json()
-          console.log(`[${tag}] IQI 接口: http=${iqiRes.status} code=${iqi?.code ?? '无'}`)
-          if (iqi?.code === 0) {
-            // 实测结构：{ code:0, data:{ quality:{ score, level }, bandwidth, latency, benchmark } }
-            iqiScore =
-              iqi?.data?.quality?.score ?? iqi?.quality?.score ?? iqi?.data?.score ?? null
-            if (iqiScore == null) {
-              console.log(`[${tag}] IQI 返回结构: ${JSON.stringify(iqi).slice(0, 300)}`)
-            } else {
-              console.log(`[${tag}] IQI 光缆指数: ${iqiScore} (${iqi?.data?.quality?.level || '?'})`)
-            }
-          } else {
-            console.log(`[${tag}] IQI 取值失败: ${iqi?.message || '未知'} (code=${iqi?.code})`)
-          }
-        } catch (iqiErr) {
-          console.log(`[${tag}] IQI 请求异常: ${iqiErr.message}`)
-        }
-        const pB = planBonus(status?.data?.vip ?? status?.vip)
-        const sB = streakBonus(streak)
-        const cB = cableBonus(iqiScore)
-        bonusLine =
-          `套餐+${pB} / 连续+${sB} / 光缆+${cB}` +
-          (iqiScore != null ? `（IQI=${iqiScore}）` : '（IQI 未取到）')
-        console.log(`[${tag}] 📈 加成构成: ${bonusLine}`)
-        if (iqiScore != null) {
-          if (iqiScore < 80) {
-            console.log(`[${tag}] 🎯 当前光缆指数处于低谷，Cable 加成已达最高档 +8`)
-          } else if (iqiScore < 85) {
-            console.log(`[${tag}] 光缆指数 ${iqiScore}，Cable 为 +5 档（低于 80 才能拿到 +8）`)
-          }
-        }
-
-        // 5. 交叉校验：识别「接口成功但实际降级」的情况
-        const expectedMin = 1 + pB + sB + cB
-        if (!alreadyCheckedIn && Number.isFinite(gained)) {
-          if (gained < expectedMin) {
-            anomalies.push({
-              level: 'critical',
-              text: `得分低于理论下限：实得 ${gained} 分 < ${expectedMin} 分（Base1+套餐${pB}+连续${sB}+光缆${cB}）`,
-            })
-            console.log(
-              `[${tag}] 🚨 得分异常: ${gained} 分低于理论下限 ${expectedMin} 分，存在加成项未生效`
-            )
-          } else {
-            console.log(`[${tag}] ✅ 得分校验通过: ${gained} ≥ 理论下限 ${expectedMin}`)
-          }
-        }
         if (!alreadyCheckedIn && Number(streak) === 0) {
-          anomalies.push({
-            level: 'warning',
-            text: '签到成功但连续天数为 0，Streak 加成将无法累计',
-          })
+          anomalies.push({ level: 'warning', text: '签到成功但连续天数为 0，连续签到将无法累计' })
           console.log(`[${tag}] 🚨 连续天数异常: 签到成功却 streak=0`)
         }
         if (alreadyCheckedIn) {
-          const recorded = hasRecordToday(history)
+          const recorded = pointsData?.checkedIn ?? hasRecordToday(history)
           if (recorded === false) {
-            anomalies.push({
-              level: 'critical',
-              text: '返回「今日已签到」但积分流水中没有今天的记录',
-            })
-            console.log(
-              `[${tag}] 🚨 状态矛盾: 响应称今日已签到，但流水无今日记录，服务端可能改用其他 code 表达降级`
-            )
+            anomalies.push({ level: 'critical', text: '返回「今日已签到」但积分流水中没有今天的记录' })
+            console.log(`[${tag}] 🚨 状态矛盾: 响应称今日已签到，但流水无今日记录`)
           } else if (recorded === null) {
             console.log(`[${tag}] ℹ️ 积分流水结构无法解析，跳过今日记录校验`)
           } else {
@@ -466,7 +371,7 @@ const glados = async () => {
         `【账号${accountNo}】签到成功`,
         `${alreadyCheckedIn ? '今日已签到过（无新增积分）' : action?.message}`,
         `剩余天数: ${leftDays} 天`,
-        `当前积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}${bonusLine ? ' | ' + bonusLine : ''}`,
+        `当前积分: ${currentPoints != null ? currentPoints + ' 点' : '查询失败'}`,
       ]
       if (anomalies.length) {
         summaryLines.push(`⚠️ 异常提示: ${anomalies.map((a) => a.text).join('；')}`)
@@ -633,12 +538,16 @@ const notify = async (notice) => {
 
 // ========== 主入口 ==========
 const main = async () => {
-  const notice = await glados()
+  const notice = await railgun()
   await notify(notice)
   console.log('\n🎉 全部任务执行完毕')
 }
 
-main().catch((err) => {
-  console.error('❌ 全局未捕获错误:', err)
-  process.exit(1)
-})
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  main().catch((err) => {
+    console.error('❌ 全局未捕获错误:', err)
+    process.exit(1)
+  })
+}
+
+export { doCheckin, fetchPoints, diagnoseCookie, collectAccounts, RAILGUN_DOMAIN }
