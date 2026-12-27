@@ -12,10 +12,10 @@ const DEFAULT_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 
 // ========== Railgun 签到协议 ==========
-// GLaDOS 签到已关闭，改签 https://railgun.info/console 。
+// 签到站点：https://railgun.info/console 。
 // 2026-12-27 核对 Railgun 控制台前端：签到按钮在控制台首页，直接
 // POST /api/user/checkin，请求体 { token: "railgun.info" }，
-// 没有 GLaDOS 的 challenge / nonce / proof，也没有人机验证步骤。
+// 没有 challenge / nonce / proof，也没有人机验证步骤。
 // 积分 GET /api/user/points，兑换 POST /api/user/exchange（JSON）。
 const RAILGUN_DOMAIN = 'railgun.info'
 
@@ -87,16 +87,13 @@ const buildBrowserHeaders = (ua, domain) => {
 }
 
 // ========== Cookie 结构诊断 ==========
-// Railgun 会话是 koa:sess 这一对；GLaDOS 的 gld:sess 在 Railgun 不能用。
+// Railgun 会话是 koa:sess 这一对。
 const REQUIRED_COOKIE_FIELDS = [
   { label: 'koa:sess', variants: ['koa:sess', 'koa.sess'] },
   { label: 'koa:sess.sig', variants: ['koa:sess.sig', 'koa.sess.sig'] },
 ]
 
-const OPTIONAL_COOKIE_FIELDS = [
-  { label: 'gld:sess', variants: ['gld:sess', 'gld_sess'] },
-  { label: 'gld:sess.sig', variants: ['gld:sess.sig', 'gld_sess.sig'] },
-]
+const OPTIONAL_COOKIE_FIELDS = []
 
 const parseCookieNames = (cookie) =>
   String(cookie || '')
@@ -134,12 +131,12 @@ const splitEnvLines = (value) =>
 
 const resolveUaList = (slot) => {
   const candidates =
-    slot === 1 ? ['GLADOS_UA'] : [`GLADOS_UA${slot}`, `GLADOS${slot}_UA`]
+    slot === 1 ? ['RAILGUN_UA'] : [`RAILGUN_UA${slot}`, `RAILGUN${slot}_UA`]
   for (const name of candidates) {
     const lines = splitEnvLines(process.env[name])
     if (lines.length) return { list: lines, source: name }
   }
-  return { list: splitEnvLines(process.env.GLADOS_UA), source: 'GLADOS_UA(回退)' }
+  return { list: splitEnvLines(process.env.RAILGUN_UA), source: 'RAILGUN_UA(回退)' }
 }
 
 const collectAccounts = () => {
@@ -147,7 +144,7 @@ const collectAccounts = () => {
   const seen = new Map()
 
   for (let slot = 1; slot <= MAX_ACCOUNT_SLOTS; slot++) {
-    const envName = slot === 1 ? 'GLADOS' : `GLADOS${slot}`
+    const envName = slot === 1 ? 'RAILGUN' : `RAILGUN${slot}`
     const cookies = splitEnvLines(process.env[envName])
     if (!cookies.length) continue
 
@@ -204,7 +201,7 @@ const railgun = async () => {
 
   const accounts = collectAccounts()
   if (!accounts.length) {
-    console.log('⚠️  未配置 GLADOS / GLADOS2 / GLADOS3… 任一环境变量，跳过签到任务')
+    console.log('⚠️  未配置 RAILGUN / RAILGUN2 / RAILGUN3… 任一环境变量，跳过签到任务')
     return notice
   }
 
@@ -235,8 +232,7 @@ const railgun = async () => {
     }
 
     try {
-      // GLaDOS 签到已关闭：固定签 Railgun。旧的 DOMAIN Secret 就算还留着
-      // glados 域名也不再使用，避免误签已关闭的站点。
+      // 固定签 Railgun。旧的 DOMAIN Secret 不再使用。
       const domain = RAILGUN_DOMAIN
       if (process.env.DOMAIN && process.env.DOMAIN !== RAILGUN_DOMAIN) {
         console.log(`[${tag}] ℹ️ 已忽略 DOMAIN=${process.env.DOMAIN}，固定签到 ${RAILGUN_DOMAIN}`)
@@ -264,7 +260,7 @@ const railgun = async () => {
         throw new Error(
           `设备校验不通过（device-mismatch）：当前 UA/会话与登录设备不一致。` +
             `loginDevice=${action?.loginDevice || '?'} currentDevice=${action?.currentDevice || '?'}。` +
-            `请用同一浏览器重新登录并同步更新 Cookie 与 GLADOS_UA`
+            `请用同一浏览器重新登录并同步更新 Cookie 与 RAILGUN_UA`
         )
       }
       if (action?.code !== 0 && !alreadyCheckedIn) {
