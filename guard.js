@@ -1,7 +1,6 @@
 // Railgun 协议一致性检查
-// GLaDOS 签到已关闭，本仓库改签 railgun.info。原 guard 检查 GLaDOS 的
-// challenge/proof 协议，在 Railgun 上必然误报，现改为只确认 Railgun
-// 控制台仍可达、签到端点仍在前端代码中。--soft 时只告警不失败。
+// 只确认 Railgun 控制台仍可达、签到端点仍在前端代码中。
+// --soft 时只告警不失败。
 const soft = process.argv.includes('--soft')
 const DOMAIN = 'railgun.info'
 
