@@ -7,13 +7,13 @@
  * 不带 UA 头，由 App 自己决定。
  *
  * Quantumult X（[task_local]）：
- * 0 20 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
+ * 30 8 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
  *
  * Surge（[Script]）：
- * Railgun签到 = type=cron,cronexp="0 20 * * *",timeout=60,script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js,argument="cookie=你的Cookie"
+ * Railgun签到 = type=cron,cronexp="30 8 * * *",timeout=60,script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js,argument="cookie=你的Cookie"
  *
  * Loon（[Script]）：
- * cron "0 20 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
+ * cron "30 8 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
  */
 
 const parseArgument = () => {
