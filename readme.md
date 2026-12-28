@@ -13,7 +13,7 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
    - Railgun 会话必需字段：`koa:sess` + `koa:sess.sig`
    - 建议整行复制、全部带上
 3. 把 Cookie 填入 Secret `RAILGUN`
-4. 启用 Actions，每天北京时间 **20:00** 计划签到（`.github/workflows/run.yml` 的 cron，
+4. 启用 Actions，每天北京时间 **08:30** 计划签到（`.github/workflows/run.yml` 的 cron，
    GitHub 调度可能延迟）。也可以在 Actions 页手动 Run workflow 立即签一次。
 
 ## 多账号
@@ -58,20 +58,20 @@ Cookie 通过脚本参数传入，不要写进仓库：
 Quantumult X，在 `[task_local]` 加一行：
 
 ```
-0 20 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
+30 8 * * * https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie, enabled=true
 ```
 
 Surge，在 `[Script]` 加一行：
 
 ```
-Railgun签到 = type=cron,cronexp="0 20 * * *",timeout=60,script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js,argument="cookie=你的Cookie"
+Railgun签到 = type=cron,cronexp="30 8 * * *",timeout=60,script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js,argument="cookie=你的Cookie"
 ```
 
 Loon，在 `[Script]` 加一行：
 
 ```
-cron "0 20 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
+cron "30 8 * * *" script-path=https://raw.githubusercontent.com/saltwest/checkin/main/railgun-checkin.js, tag=Railgun签到, argument=cookie=你的Cookie
 ```
 
-时间是手机本地时间，每天 20:00。手机脚本需要 App 在后台运行且网络正常，
+时间是手机本地时间，每天 08:30。手机脚本需要 App 在后台运行且网络正常，
 可靠性不如 GitHub Actions，建议二选一，避免重复签到提示。
