@@ -13,8 +13,8 @@ GitHub Actions 实现 **Railgun** 自动签到（https://railgun.info/console）
    - Railgun 会话必需字段：`koa:sess` + `koa:sess.sig`
    - 建议整行复制、全部带上
 3. 把 Cookie 填入 Secret `RAILGUN`
-4. 启用 Actions，每天北京时间 **08:30** 计划签到（`.github/workflows/run.yml` 的 cron，
-   GitHub 调度可能延迟）。也可以在 Actions 页手动 Run workflow 立即签一次。
+4. 启用 Actions，每天北京时间早上签到（`.github/workflows/run.yml` 的 cron 为 UTC 16:30，
+   GitHub 实际延迟约 6.5 小时，约北京时间 07:00 运行）。也可以在 Actions 页手动 Run workflow 立即签一次。
 
 ## 多账号
 
